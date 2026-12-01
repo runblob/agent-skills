@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner-v3.svg" alt="runblob Agent Skills — teach your AI agent to generate images and video with runblob" width="100%">
+  <img src="assets/banner-v4.svg" alt="runblob Agent Skills — teach your AI agent to generate images and video with runblob" width="100%">
 </p>
 
 <p align="center">

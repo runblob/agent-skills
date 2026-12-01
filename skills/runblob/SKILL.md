@@ -1,19 +1,19 @@
 ---
 name: runblob
-description: Generate images and videos with Runblob (Nano Banana, ChatGPT Image, Kling) and integrate the Runblob API into code. Use when the user asks to create, edit or animate images or videos through Runblob, to pick a Runblob model, or to write, review or debug code that calls the Runblob API (platform.runblob.io), its webhooks or task polling.
+description: Generate images and videos with runblob (Nano Banana, ChatGPT Image, Kling) and integrate the runblob API into code. Use when the user asks to create, edit or animate images or videos through runblob, to pick a runblob model, or to write, review or debug code that calls the runblob API (platform.runblob.io), its webhooks or task polling.
 ---
 
-# Runblob
+# runblob
 
-Runblob is one API for image and video generation: Nano Banana (Google), ChatGPT Image (OpenAI) and Kling.
-Every generation is charged to the user's Runblob balance at the user's own prices; failed generations
+runblob is one API for image and video generation: Nano Banana (Google), ChatGPT Image (OpenAI) and Kling.
+Every generation is charged to the user's runblob balance at the user's own prices; failed generations
 are refunded automatically.
 
 Two ways to work:
 
-1. **Runblob MCP tools are available** (tools such as `list_models`, `generate_image`, `get_job`) — use them
+1. **runblob MCP tools are available** (tools such as `list_models`, `generate_image`, `get_job`) — use them
    directly to generate for the user. See "Working through MCP".
-2. **Writing code** that calls the Runblob API — follow "Integrating the API" and the files in `references/`.
+2. **Writing code** that calls the runblob API — follow "Integrating the API" and the files in `references/`.
 
 ## Working through MCP
 
@@ -54,7 +54,7 @@ Prices change and differ per user: always read them from `list_models` (MCP) or
 
 ## Integrating the API
 
-- Base URL: `https://platform.runblob.io`. Auth: `Authorization: Bearer sk-...` (key from the Runblob
+- Base URL: `https://platform.runblob.io`. Auth: `Authorization: Bearer sk-...` (key from the runblob
   dashboard). Never put the key in client-side code or commit it; read it from an environment variable.
 - Every generation is asynchronous: **create** returns a task id → wait for the result by **webhook**
   (`callback_url`, preferred) or by **polling** the status endpoint.
@@ -76,7 +76,7 @@ Rules that prevent most integration bugs:
 4. **Reference links** must stay reachable until the task starts (signed storage links: give them at least
    1 hour). Unreachable references fail the task with `URL_UNAVAILABLE` / `IMAGE_INACCESSIBLE`.
 5. **Check prompts** that may hit content rules with `POST /v1/gemini/prompt-check` before paying.
-6. **Store the result file** if you need it long term: result links are served from the Runblob CDN for a
+6. **Store the result file** if you need it long term: result links are served from the runblob CDN for a
    limited time.
 
 ## Ready clients — use them instead of hand-written HTTP calls

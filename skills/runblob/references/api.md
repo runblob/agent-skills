@@ -1,4 +1,4 @@
-# Runblob API reference (for integrations)
+# runblob API reference (for integrations)
 
 Base URL `https://platform.runblob.io`, header `Authorization: Bearer sk-...`, JSON bodies.
 
@@ -53,7 +53,7 @@ POST /v1/kling/generate
 
 ## Webhooks
 
-When `callback_url` is set, Runblob POSTs the final state once the task completes or fails
+When `callback_url` is set, runblob POSTs the final state once the task completes or fails
 (retried up to 5 times if your endpoint does not answer 2xx):
 
 - Nano Banana, ChatGPT Image: `{"task_uuid", "status", "result_image_url", "message"}`

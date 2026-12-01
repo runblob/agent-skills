@@ -1,4 +1,4 @@
-# Runblob models and limits
+# runblob models and limits
 
 Prices are per user: read them from `GET /v1/data/models/api` (API key) or the MCP tool `list_models`.
 

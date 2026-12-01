@@ -1,6 +1,6 @@
 # Production integration patterns
 
-How to build a Runblob integration that is fast, does not lose results, and never charges twice.
+How to build a runblob integration that is fast, does not lose results, and never charges twice.
 Ready clients implementing these rules: `clients/python/runblob.py`, `clients/typescript/runblob.ts`.
 
 ## 1. Architecture: never block a user request on a generation
@@ -8,7 +8,7 @@ Ready clients implementing these rules: `clients/python/runblob.py`, `clients/ty
 Generations take 20 s – several minutes (video: up to 45 min). Do not hold an HTTP request open for that.
 
 ```
-user request ──► your API: validate, check_prompt (optional), create Runblob task, save task id → 202
+user request ──► your API: validate, check_prompt (optional), create runblob task, save task id → 202
                                                      │
 Runblob ──webhook──► your /webhooks/runblob ──► queue ──► worker: download result, store, notify user
                                                      │
@@ -23,7 +23,7 @@ Runblob ──webhook──► your /webhooks/runblob ──► queue ──► 
 
 ## 2. Idempotency and retries (the double-charge problem)
 
-A create call can time out on your side while the task was created on Runblob. Retrying blindly creates
+A create call can time out on your side while the task was created on runblob. Retrying blindly creates
 a second paid task.
 
 - Generate one idempotency key per **logical** request (e.g. `order-1842-image-1` or a UUID stored with
@@ -76,7 +76,7 @@ recommended timeouts from `GET /v1/data/diagnostics` for your own traffic.
 
 ## 6. Storing results
 
-Result links are served by the Runblob CDN for a limited time. If you need the file later:
+Result links are served by the runblob CDN for a limited time. If you need the file later:
 
 - Download it in the worker that handles the webhook and upload it to your own storage (S3, R2, GCS).
 - Stream the download to storage instead of loading 20 MB into memory; verify `Content-Type`.
@@ -93,7 +93,7 @@ Result links are served by the Runblob CDN for a limited time. If you need the f
 
 ## 8. Observability
 
-- Log one line per task: your request id, Runblob task id, model, status transitions, duration, error code.
+- Log one line per task: your request id, runblob task id, model, status transitions, duration, error code.
   Never log API keys.
 - Metrics worth a dashboard: success rate per model, p50/p95 time to result, refusal rate, webhook lag.
 - When something looks off, `GET /v1/data/diagnostics?hours=24` summarizes your recent tasks with fixes.

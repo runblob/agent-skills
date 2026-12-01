@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="Runblob Agent Skills — teach your AI agent to generate images and video with Runblob" width="100%">
+  <img src="assets/banner.svg" alt="runblob Agent Skills — teach your AI agent to generate images and video with runblob" width="100%">
 </p>
 
 <p align="center">
-  <a href="#install"><img src="https://img.shields.io/badge/GET-STARTED-7C3AED?style=for-the-badge&labelColor=1E1B2E" alt="Get started"></a>
-  <a href="#models-one-endpoint"><img src="https://img.shields.io/badge/ALL-MODELS-4C1D95?style=for-the-badge&labelColor=1E1B2E" alt="All models"></a>
-  <a href="#connect-the-mcp-server"><img src="https://img.shields.io/badge/MCP-SERVER-22D3EE?style=for-the-badge&labelColor=1E1B2E" alt="MCP server"></a>
-  <a href="https://docs.runblob.io"><img src="https://img.shields.io/badge/API-DOCS-8B5CF6?style=for-the-badge&labelColor=1E1B2E" alt="API docs"></a>
-  <a href="https://runblob.io"><img src="https://img.shields.io/badge/RUNBLOB-.IO-7C3AED?style=for-the-badge&labelColor=080B14" alt="runblob.io"></a>
+  <a href="#install"><img src="assets/btn-start.svg" alt="Get started" height="36"></a>
+  <a href="#models-one-endpoint"><img src="assets/btn-models.svg" alt="All models" height="36"></a>
+  <a href="#connect-the-mcp-server"><img src="assets/btn-mcp.svg" alt="MCP server" height="36"></a>
+  <a href="https://docs.runblob.io"><img src="assets/btn-docs.svg" alt="API docs" height="36"></a>
+  <a href="https://runblob.io"><img src="assets/btn-site.svg" alt="runblob.io" height="36"></a>
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@ One API key, your own prices, failed generations refunded automatically.
 
 | Part | What it gives you |
 |---|---|
-| 🧠 **[`runblob` skill](skills/runblob/SKILL.md)** | How your agent picks a model, generates through the Runblob MCP server, and writes integrations that never lose a result or pay twice |
+| 🧠 **[`runblob` skill](skills/runblob/SKILL.md)** | How your agent picks a model, generates through the runblob MCP server, and writes integrations that never lose a result or pay twice |
 | 🐍 **[Python client](skills/runblob/clients/python/runblob.py)** | Sync + async, retries with backoff and jitter, idempotency, waiting, parallel batches, typed errors, webhook parsing — one file, `httpx` only |
 | 🟦 **[TypeScript client](skills/runblob/clients/typescript/runblob.ts)** | The same in zero-dependency TypeScript for Node, Bun, Deno and edge runtimes |
 | 🏗️ **[Integration patterns](skills/runblob/references/integration-patterns.md)** | Architecture, webhooks vs polling, timeouts, throughput, cost control, observability, testing |
@@ -63,7 +63,7 @@ cp -r /tmp/runblob-skills/skills/runblob ~/.claude/skills/
 ## Connect the MCP server
 
 The skill writes code on its own. Connect the MCP server too, and your agent can generate directly with your
-Runblob API key ([get one in the dashboard](https://runblob.io)):
+runblob API key ([get one in the dashboard](https://runblob.io)):
 
 ```bash
 claude mcp add --transport http runblob https://mcp.runblob.io/mcp --header "Authorization: Bearer sk-..."
@@ -98,13 +98,13 @@ MCP tools: `list_models` · `get_model` · `estimate_cost` · `get_balance` · `
 
 ## Ask your agent
 
-> Generate a 16:9 hero banner of a glass rocket over a night city with Runblob Nano Banana Pro in 2K.
+> Generate a 16:9 hero banner of a glass rocket over a night city with runblob Nano Banana Pro in 2K.
 
-> Add Runblob image generation to this FastAPI service: webhooks, idempotent retries, store results in S3.
+> Add runblob image generation to this FastAPI service: webhooks, idempotent retries, store results in S3.
 
 > Make a 10-second Kling video from this product photo, then tell me when it is ready.
 
-> Check why my Runblob integration had failed tasks today and fix the code.
+> Check why my runblob integration had failed tasks today and fix the code.
 
 ## Quick start without an agent
 
@@ -126,6 +126,6 @@ const results = await rb.generateImages(["a cat astronaut", "a dog chef"], { mod
 ---
 
 <p align="center">
-  <img src="assets/logo.svg" width="40" alt="Runblob"><br>
+  <img src="assets/logo-3d-small.png" width="48" alt="runblob"><br>
   <sub><a href="https://runblob.io">runblob.io</a> · <a href="https://docs.runblob.io">docs</a> · MCP: <code>https://mcp.runblob.io/mcp</code></sub>
 </p>

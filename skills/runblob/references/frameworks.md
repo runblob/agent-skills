@@ -91,7 +91,7 @@ the webhook (or a scheduled job).
 uploads it to your storage and notifies the user. Set `acks_late=True` and make it idempotent by task id.
 
 **BullMQ (Node.js):** queue `runblob-result`, `attempts: 5`, `backoff: { type: "exponential", delay: 2000 }`,
-job id = Runblob task id (BullMQ then ignores duplicates).
+job id = runblob task id (BullMQ then ignores duplicates).
 
 **Fallback poller:** every 5 minutes select your tasks in `pending` older than 10 min (images) / 30 min
 (videos) and call `get()` for each with limited concurrency.

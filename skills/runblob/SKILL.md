@@ -79,5 +79,37 @@ Rules that prevent most integration bugs:
 6. **Store the result file** if you need it long term: result links are served from the Runblob CDN for a
    limited time.
 
-Details: `references/api.md` (endpoints and request bodies), `references/models.md` (model ids and limits),
-`references/errors.md` (error codes and what to do), `examples/` (Python, Node.js, webhook receiver).
+## Ready clients — use them instead of hand-written HTTP calls
+
+- Python: `clients/python/runblob.py` (sync `Runblob` and async `AsyncRunblob`; `pip install httpx`).
+- TypeScript / JavaScript: `clients/typescript/runblob.ts` (no dependencies; Node 18+, Bun, Deno, edge).
+
+Both implement the rules above: connection reuse, retries with backoff and jitter, idempotency keys,
+waiting with per-model timeouts, bounded-concurrency batches, typed errors (`ContentRejected`,
+`InsufficientBalance`, `InvalidInput`, `GenerationFailed`, `TaskTimeout`…) and webhook parsing.
+Copy the file into the user's project and adapt; keep `test_runblob.py` as the test template.
+
+```python
+from runblob import Runblob, ContentRejected
+rb = Runblob()                                           # RUNBLOB_API_KEY
+img = rb.generate_image("Product shot of a white sneaker", model="pro", quality="2k", aspect_ratio="4:5")
+print(img.url)
+```
+
+```ts
+import { Runblob } from "./runblob";
+const rb = new Runblob();
+const results = await rb.generateImages(prompts, { model: "v2_lite", concurrency: 8 });
+```
+
+## Where to look
+
+| Task | File |
+|---|---|
+| Endpoints, request bodies, webhooks | `references/api.md` |
+| Model ids, resolutions, durations, limits | `references/models.md` |
+| Error codes and what to do | `references/errors.md` |
+| Architecture, retries, timeouts, speed, cost, testing | `references/integration-patterns.md` |
+| FastAPI, Express, Next.js, Celery/BullMQ, S3, Telegram recipes | `references/frameworks.md` |
+| Writing prompts, editing with references, avoiding refusals | `references/prompting.md` |
+| Runnable scripts | `examples/` |

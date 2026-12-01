@@ -5,7 +5,7 @@ and videos with [Runblob](https://runblob.io) and to integrate the Runblob API c
 
 | Skill | What it covers |
 |---|---|
-| [`runblob`](skills/runblob/SKILL.md) | Choosing a model, generating through the Runblob MCP server, API integration (tasks, webhooks, polling, timeouts, retries), error codes, examples |
+| [`runblob`](skills/runblob/SKILL.md) | Choosing a model, generating through the Runblob MCP server, production API integration (architecture, retries, idempotency, timeouts, speed, cost, testing), framework recipes, prompting, error codes, ready Python and TypeScript clients |
 
 ## Install
 

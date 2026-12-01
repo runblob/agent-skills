@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="runblob Agent Skills — teach your AI agent to generate images and video with runblob" width="100%">
+  <img src="assets/banner-v2.svg" alt="runblob Agent Skills — teach your AI agent to generate images and video with runblob" width="100%">
 </p>
 
 <p align="center">
@@ -11,11 +11,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Claude_Code-ready-7C3AED?style=flat-square&labelColor=1E1B2E" alt="Claude Code">
-  <img src="https://img.shields.io/badge/Cursor-ready-7C3AED?style=flat-square&labelColor=1E1B2E" alt="Cursor">
-  <img src="https://img.shields.io/badge/Codex-ready-7C3AED?style=flat-square&labelColor=1E1B2E" alt="Codex">
-  <img src="https://img.shields.io/badge/Gemini_CLI-ready-7C3AED?style=flat-square&labelColor=1E1B2E" alt="Gemini CLI">
-  <img src="https://img.shields.io/badge/+15_agents-ready-22D3EE?style=flat-square&labelColor=1E1B2E" alt="15 more agents">
+  <a href="#install"><img src="https://img.shields.io/badge/Claude_Code-ready-7C3AED?style=flat-square&labelColor=1E1B2E" alt="Claude Code"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/Cursor-ready-7C3AED?style=flat-square&labelColor=1E1B2E" alt="Cursor"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/Codex-ready-7C3AED?style=flat-square&labelColor=1E1B2E" alt="Codex"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/Gemini_CLI-ready-7C3AED?style=flat-square&labelColor=1E1B2E" alt="Gemini CLI"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/+15_agents-ready-22D3EE?style=flat-square&labelColor=1E1B2E" alt="15 more agents"></a>
   <a href="https://github.com/runblob/agent-skills/stargazers"><img src="https://img.shields.io/github/stars/runblob/agent-skills?style=flat-square&color=8B5CF6&labelColor=1E1B2E" alt="GitHub stars"></a>
 </p>
 

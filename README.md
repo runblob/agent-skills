@@ -32,7 +32,7 @@ One API key, your own prices, failed generations refunded automatically.
 
 ## What's inside
 
-| | |
+| Part | What it gives you |
 |---|---|
 | 🧠 **[`runblob` skill](skills/runblob/SKILL.md)** | How your agent picks a model, generates through the Runblob MCP server, and writes integrations that never lose a result or pay twice |
 | 🐍 **[Python client](skills/runblob/clients/python/runblob.py)** | Sync + async, retries with backoff and jitter, idempotency, waiting, parallel batches, typed errors, webhook parsing — one file, `httpx` only |

@@ -65,15 +65,18 @@ cp -r /tmp/runblob-skills/skills/runblob ~/.claude/skills/
 
 ## Connect the MCP server
 
-The skill writes code on its own. Connect the MCP server too, and your agent can generate directly with your
-runblob API key ([get one in the dashboard](https://runblob.io)):
+The skill writes code on its own. Connect the MCP server too, and your agent can generate directly on your
+runblob balance. Sign in with your runblob account, no key to copy:
 
 ```bash
-claude mcp add --transport http -s user runblob https://mcp.runblob.io --header "Authorization: Bearer sk-..."
+claude mcp add --transport http -s user runblob https://mcp.runblob.io
+# then in Claude Code: /mcp → runblob → Authenticate
 ```
 
-**Claude.ai, ChatGPT and other apps that only take a URL** — add a custom connector with
-`https://mcp.runblob.io/?key=sk-...` (use a separate key for this: a URL can end up in screenshots).
+Prefer an API key ([dashboard](https://runblob.io))? Add `--header "Authorization: Bearer sk-..."`.
+
+**Claude.ai, ChatGPT, Cursor, VS Code** — add `https://mcp.runblob.io` as a custom connector and sign in.
+Apps that only take a URL and cannot sign in: `https://mcp.runblob.io/?key=sk-...` (use a separate key).
 
 <details>
 <summary>Cursor, VS Code, Windsurf, Gemini CLI</summary>

@@ -37,7 +37,7 @@ Up to 8 reference images (`images`). `background` (`auto` default, `transparent`
 | `POST /v1/kling/o1-photo/generate` | — | `1k`, `2k` | 10 |
 | `POST /v1/kling/o3-photo/generate` | — | `1k`, `2k`, `4k` | 10 |
 
-Aspect ratios: auto (not for O1), 9:16, 2:3, 3:4, 1:1, 4:3, 3:2, 16:9, 21:9. Prompt up to 2500 characters.
+Aspect ratios: auto (not for O1), 9:16, 2:3, 3:4, 1:1, 4:3, 3:2, 16:9, 21:9. Prompt up to 8000 characters.
 
 ## Videos
 
@@ -50,16 +50,16 @@ Aspect ratios: auto (not for O1), 9:16, 2:3, 3:4, 1:1, 4:3, 3:2, 16:9, 21:9. Pro
 | `kling_3`, `kling_3_pro` | 3–15 (integer) | — | `image_url` | 16:9, 9:16, 1:1 |
 | `kling_2.6`, `kling_2.5_turbo`, `kling_2.5_turbo_pro`, `kling_2.1`, `kling_2.1_pro`, `kling_2.1_master`, `kling_1.6`, `kling_1.6_pro` | `"5"` or `"10"` (string) | — | `image_url` | 16:9, 9:16, 1:1 |
 
-Prompt up to 8000 characters for `kling_4`/`kling_4_omni`, 2500 for the others. `kling_2.1` and
+Prompt up to 8000 characters for every Kling model (negative prompt: 2500). `kling_2.1` and
 `kling_2.1_pro` need a start image.
 
 ### Kling O1 video — `POST /v1/kling/o1-video/generate`
 
 - References: `images_urls` (up to 5).
 - Or first + end frame: `first_frame_image_url`, `end_frame_image_url`.
-- `duration`: `"5"` or `"10"`. Aspect ratios 16:9, 9:16, 1:1.
+- `duration`: `"5"` or `"10"`. Aspect ratios 16:9, 9:16, 1:1. Prompt up to 8000 characters.
 
 ### Kling O3 video — `POST /v1/kling/o3-video/generate`
 
 - `model`: `kling_o3` or `kling_o3_pro`. References: `images_url` (up to 5).
-- `duration`: `"5"`, `"10"` or `"15"`. Aspect ratios 16:9, 9:16, 1:1.
+- `duration`: `"5"`, `"10"` or `"15"`. Aspect ratios 16:9, 9:16, 1:1. Prompt up to 8000 characters.

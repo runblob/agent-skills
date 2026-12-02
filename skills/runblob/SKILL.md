@@ -35,16 +35,19 @@ uploaded somewhere public first.
 ### Connecting the MCP server
 
 If the user wants to generate directly but no runblob tools are available, offer to connect the server
-(`https://mcp.runblob.io`, authorised with the user's runblob API key; get one at https://runblob.io):
+`https://mcp.runblob.io`. Two ways in: **Sign in with runblob** (the app opens the runblob dashboard, the user
+approves access, no key to copy) or a runblob API key (get one at https://runblob.io).
 
-- Claude Code: `claude mcp add --transport http -s user runblob https://mcp.runblob.io --header "Authorization: Bearer sk-..."`
-  (`-s user` makes it available in every project; restart the session afterwards).
+- Claude Code, sign in: `claude mcp add --transport http -s user runblob https://mcp.runblob.io`, then `/mcp` →
+  `runblob` → Authenticate. With a key instead: add `--header "Authorization: Bearer sk-..."`.
+  (`--transport http` is required; `-s user` makes it available in every project.)
+- Claude.ai, ChatGPT, Cursor, VS Code: add `https://mcp.runblob.io` as a custom connector / MCP server and sign in.
 - Cursor / VS Code / Windsurf / Gemini CLI: server URL `https://mcp.runblob.io` with the header
   `Authorization: Bearer sk-...` in the client's MCP config.
-- Claude.ai, ChatGPT and other apps that only take a URL: add a custom connector with
-  `https://mcp.runblob.io/?key=sk-...` and suggest a separate key for it.
+- Apps that only take a URL and cannot sign in: `https://mcp.runblob.io/?key=sk-...` (suggest a separate key).
 
-There is no OAuth sign-in. A 401 means the key is missing or wrong, not that a browser login is needed.
+A connected app can be removed in the runblob dashboard (connected apps). A 401 with a key means the key is
+missing or wrong; without a key the client should start the sign-in.
 Never ask the user to paste the key into the chat; they put it into the command or config themselves.
 
 ## Choosing a model

@@ -35,7 +35,9 @@ uploaded somewhere public first.
 ### Connecting the MCP server
 
 If the user wants to generate directly but no runblob tools are available, offer to connect the server
-`https://mcp.runblob.io`. Two ways in: **Sign in with runblob** (the app opens the runblob dashboard, the user
+`https://mcp.runblob.io`. Fastest: `npx runblob mcp install` adds it to every agent found on the computer
+(Claude Code, Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, opencode, Windsurf); `npx runblob mcp status`
+shows where it is. Two ways in: **Sign in with runblob** (the app opens the runblob dashboard, the user
 approves access, no key to copy) or a runblob API key (get one at https://runblob.io).
 
 - Claude Code, sign in: `claude mcp add --transport http -s user runblob https://mcp.runblob.io`, then `/mcp` →

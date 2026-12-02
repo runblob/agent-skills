@@ -15,6 +15,7 @@
   <a href="#models-one-endpoint"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/btn-models.svg" alt="All models" height="36"></a>
   <a href="#connect-the-mcp-server"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/btn-mcp.svg" alt="MCP server" height="36"></a>
   <a href="https://docs.runblob.io"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/btn-docs.svg" alt="API docs" height="36"></a>
+  <a href="https://github.com/runblob/cli"><img src="https://raw.githubusercontent.com/runblob/.github/main/profile/assets/btn-cli.svg" alt="runblob CLI" height="36"></a>
   <a href="https://runblob.io"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/btn-site.svg" alt="runblob.io" height="36"></a>
 </p>
 
@@ -73,6 +74,15 @@ cp -r /tmp/runblob-skills/skills/runblob ~/.claude/skills/
 </details>
 
 ## Connect the MCP server
+
+One command for every agent on your computer — Claude Code, Claude Desktop, Cursor, VS Code, Codex, Gemini CLI,
+opencode, Windsurf ([runblob CLI](https://github.com/runblob/cli)):
+
+```bash
+npx runblob mcp install
+```
+
+Or add it to one agent by hand:
 
 The skill writes code on its own. Connect the MCP server too, and your agent can generate directly on your
 runblob balance. Sign in with your runblob account, no key to copy:

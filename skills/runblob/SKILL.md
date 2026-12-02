@@ -32,6 +32,21 @@ Two ways to work:
 Reference images must be public `https` links (JPEG, PNG or WebP, up to 20 MB). Local files have to be
 uploaded somewhere public first.
 
+### Connecting the MCP server
+
+If the user wants to generate directly but no runblob tools are available, offer to connect the server
+(`https://mcp.runblob.io`, authorised with the user's runblob API key; get one at https://runblob.io):
+
+- Claude Code: `claude mcp add --transport http -s user runblob https://mcp.runblob.io --header "Authorization: Bearer sk-..."`
+  (`-s user` makes it available in every project; restart the session afterwards).
+- Cursor / VS Code / Windsurf / Gemini CLI: server URL `https://mcp.runblob.io` with the header
+  `Authorization: Bearer sk-...` in the client's MCP config.
+- Claude.ai, ChatGPT and other apps that only take a URL: add a custom connector with
+  `https://mcp.runblob.io/?key=sk-...` and suggest a separate key for it.
+
+There is no OAuth sign-in. A 401 means the key is missing or wrong, not that a browser login is needed.
+Never ask the user to paste the key into the chat; they put it into the command or config themselves.
+
 ## Choosing a model
 
 | Need | Model | Why |

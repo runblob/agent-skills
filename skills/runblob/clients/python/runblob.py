@@ -47,10 +47,11 @@ class _Route:
     status: str          # with {id}
     id_field: str        # task_uuid | generation_id
     kind: Kind
+    idempotent: bool = False  # the API honours Idempotency-Key: a repeated create returns the same task
 
 
 ROUTES: dict[str, _Route] = {
-    "nano-banana": _Route("/v1/gemini/generate", "/v1/gemini/generations/{id}", "task_uuid", "image"),
+    "nano-banana": _Route("/v1/gemini/generate", "/v1/gemini/generations/{id}", "task_uuid", "image", idempotent=True),
     "chatgpt-image": _Route("/v1/chatgpt-images/generate", "/v1/chatgpt-images/generations/{id}", "task_uuid", "image"),
     "kling-image": _Route("/v1/kling/image/generate", "/v1/kling/image/generations/{id}", "generation_id", "image"),
     "kling-o1-photo": _Route("/v1/kling/o1-photo/generate", "/v1/kling/o1-photo/generations/{id}", "generation_id", "image"),
@@ -59,6 +60,9 @@ ROUTES: dict[str, _Route] = {
     "kling-o1-video": _Route("/v1/kling/o1-video/generate", "/v1/kling/o1-video/generations/{id}", "generation_id", "video"),
     "kling-o3-video": _Route("/v1/kling/o3-video/generate", "/v1/kling/o3-video/generations/{id}", "generation_id", "video"),
 }
+
+# Transport errors raised before the request left this machine: always safe to retry.
+_NOT_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 
 # How long to wait before treating a task as lost (seconds). Shorter client timeouts drop results.
 DEFAULT_WAIT = {"image": 360, "video": 2700}
@@ -95,6 +99,13 @@ class GenerationFailed(RunblobError):
 
 class ServiceUnavailable(RunblobError):
     retryable = True
+
+
+class OutcomeUnknown(RunblobError):
+    """A create request may have reached runblob, but no answer came back (timeout, dropped connection, 5xx).
+
+    For models without idempotency a blind retry could start a second paid task, so the client does not retry.
+    Look at your recent tasks (or wait for the webhook) before creating it again."""
 
 
 class TaskTimeout(RunblobError):
@@ -251,11 +262,16 @@ class Runblob:
     def close(self) -> None:
         self._http.close()
 
-    def _request(self, method: str, path: str, **kw: Any) -> Any:
+    def _request(self, method: str, path: str, *, replay_safe: bool = True, **kw: Any) -> Any:
+        """replay_safe=False (create on a model without idempotency): retry only when the request surely did not
+        start a task — the connection was never made, 429 or 503 — and raise OutcomeUnknown otherwise."""
         for attempt in range(self.max_retries + 1):
             try:
                 resp = self._http.request(method, path, **kw)
             except httpx.TransportError as exc:
+                if not replay_safe and not isinstance(exc, _NOT_SENT):
+                    raise OutcomeUnknown(f"no answer to the create request ({type(exc).__name__}); "
+                                         "check your recent tasks before retrying") from exc
                 if attempt == self.max_retries:
                     raise ServiceUnavailable(f"network error: {type(exc).__name__}") from exc
                 time.sleep(_backoff(attempt))
@@ -263,6 +279,9 @@ class Runblob:
             if resp.status_code < 400:
                 return resp.json()
             err = _http_error(resp)
+            if not replay_safe and resp.status_code >= 500 and resp.status_code != 503:
+                raise OutcomeUnknown(f"{err}: the task may have been created; check your recent tasks before retrying",
+                                     code=err.code, status=err.status)
             if err.retryable and attempt < self.max_retries:
                 time.sleep(float(resp.headers.get("Retry-After") or _backoff(attempt)))
                 continue
@@ -288,7 +307,7 @@ class Runblob:
         """Start a task. The same idempotency_key on retry returns the same task (Nano Banana)."""
         route = ROUTES[family]
         headers = {"Idempotency-Key": idempotency_key or uuid.uuid4().hex}
-        data = self._request("POST", route.create, json=body, headers=headers)
+        data = self._request("POST", route.create, json=body, headers=headers, replay_safe=route.idempotent)
         return Task(id=data[route.id_field], family=family, status=data.get("status", "pending"))
 
     def get(self, task: Task) -> Result | None:
@@ -370,11 +389,14 @@ class AsyncRunblob:
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    async def _request(self, method: str, path: str, **kw: Any) -> Any:
+    async def _request(self, method: str, path: str, *, replay_safe: bool = True, **kw: Any) -> Any:
         for attempt in range(self.max_retries + 1):
             try:
                 resp = await self._http.request(method, path, **kw)
             except httpx.TransportError as exc:
+                if not replay_safe and not isinstance(exc, _NOT_SENT):
+                    raise OutcomeUnknown(f"no answer to the create request ({type(exc).__name__}); "
+                                         "check your recent tasks before retrying") from exc
                 if attempt == self.max_retries:
                     raise ServiceUnavailable(f"network error: {type(exc).__name__}") from exc
                 await asyncio.sleep(_backoff(attempt))
@@ -382,6 +404,9 @@ class AsyncRunblob:
             if resp.status_code < 400:
                 return resp.json()
             err = _http_error(resp)
+            if not replay_safe and resp.status_code >= 500 and resp.status_code != 503:
+                raise OutcomeUnknown(f"{err}: the task may have been created; check your recent tasks before retrying",
+                                     code=err.code, status=err.status)
             if err.retryable and attempt < self.max_retries:
                 await asyncio.sleep(float(resp.headers.get("Retry-After") or _backoff(attempt)))
                 continue
@@ -397,7 +422,7 @@ class AsyncRunblob:
     async def create(self, family: str, body: dict[str, Any], *, idempotency_key: str | None = None) -> Task:
         route = ROUTES[family]
         headers = {"Idempotency-Key": idempotency_key or uuid.uuid4().hex}
-        data = await self._request("POST", route.create, json=body, headers=headers)
+        data = await self._request("POST", route.create, json=body, headers=headers, replay_safe=route.idempotent)
         return Task(id=data[route.id_field], family=family, status=data.get("status", "pending"))
 
     async def get(self, task: Task) -> Result | None:

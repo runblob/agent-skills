@@ -123,3 +123,75 @@ def test_parse_webhook():
         ("g", "completed", ["https://v"], None)
     assert rb.parse_webhook({"task_uuid": "t", "status": "failed", "result_image_url": None, "message": "API_ERROR"}) == \
         ("t", "failed", [], "API_ERROR")
+
+
+# ── no double charge: creates on models without idempotency are never retried blindly ──────────
+
+KLING_BODY = {"model": "kling_2.5_turbo", "prompt": "car", "duration": "5"}
+
+
+def _kling(outcome):
+    calls = {"n": 0}
+
+    def handler(req: httpx.Request):
+        calls["n"] += 1
+        return outcome(req, calls["n"])
+    return make(handler), calls
+
+
+@pytest.mark.parametrize("exc", [httpx.ReadTimeout("t"), httpx.RemoteProtocolError("closed")])
+def test_kling_create_without_answer_is_not_retried(exc):
+    def outcome(req, n):
+        raise exc
+    client, calls = _kling(outcome)
+    with pytest.raises(rb.OutcomeUnknown):
+        client.create("kling-video", KLING_BODY)
+    assert calls["n"] == 1
+
+
+@pytest.mark.parametrize("status", [500, 502, 504])
+def test_kling_create_5xx_is_not_retried(status):
+    client, calls = _kling(lambda req, n: httpx.Response(status, json={"detail": "x"}))
+    with pytest.raises(rb.OutcomeUnknown):
+        client.create("kling-video", KLING_BODY)
+    assert calls["n"] == 1
+
+
+def test_kling_create_retries_when_surely_not_started():
+    def outcome(req, n):
+        if n == 1:
+            raise httpx.ConnectError("refused")           # never reached the server
+        if n == 2:
+            return httpx.Response(429, json={"detail": "rate limited"})
+        if n == 3:
+            return httpx.Response(503, json={"detail": "MAINTENANCE"})
+        return httpx.Response(201, json={"generation_id": "g-1", "status": "pending"})
+    client, calls = _kling(outcome)
+    assert client.create("kling-video", KLING_BODY).id == "g-1" and calls["n"] == 4
+
+
+def test_chatgpt_create_is_also_protected():
+    def handler(req):
+        raise httpx.ReadTimeout("t")
+    with pytest.raises(rb.OutcomeUnknown):
+        make(handler).create("chatgpt-image", {"model": "chatgpt-2.6", "prompt": "cat"})
+
+
+def test_nano_banana_create_retries_with_the_same_key():
+    keys = []
+
+    def handler(req):
+        keys.append(req.headers["idempotency-key"])
+        if len(keys) < 3:
+            raise httpx.ReadTimeout("t")
+        return httpx.Response(201, json={"task_uuid": "t-1", "status": "pending"})
+    assert make(handler).create("nano-banana", {"model": "pro", "prompt": "fox"}).id == "t-1"
+    assert len(keys) == 3 and len(set(keys)) == 1
+
+
+def test_async_kling_create_is_protected():
+    def handler(req):
+        return httpx.Response(502, json={"detail": "bad gateway"})
+    client = make(handler, rb.AsyncRunblob)
+    with pytest.raises(rb.OutcomeUnknown):
+        asyncio.run(client.create("kling-video", KLING_BODY))

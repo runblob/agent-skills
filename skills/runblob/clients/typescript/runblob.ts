@@ -13,10 +13,11 @@
 export const DEFAULT_BASE_URL = "https://platform.runblob.io";
 
 type Kind = "image" | "video";
-interface Route { create: string; status: string; idField: "task_uuid" | "generation_id"; kind: Kind }
+interface Route { create: string; status: string; idField: "task_uuid" | "generation_id"; kind: Kind; idempotent?: boolean }
 
 export const ROUTES = {
-  "nano-banana": { create: "/v1/gemini/generate", status: "/v1/gemini/generations/{id}", idField: "task_uuid", kind: "image" },
+  // idempotent: the API honours Idempotency-Key, so a repeated create returns the same task (only Nano Banana)
+  "nano-banana": { create: "/v1/gemini/generate", status: "/v1/gemini/generations/{id}", idField: "task_uuid", kind: "image", idempotent: true },
   "chatgpt-image": { create: "/v1/chatgpt-images/generate", status: "/v1/chatgpt-images/generations/{id}", idField: "task_uuid", kind: "image" },
   "kling-image": { create: "/v1/kling/image/generate", status: "/v1/kling/image/generations/{id}", idField: "generation_id", kind: "image" },
   "kling-o1-photo": { create: "/v1/kling/o1-photo/generate", status: "/v1/kling/o1-photo/generations/{id}", idField: "generation_id", kind: "image" },
@@ -53,6 +54,9 @@ export class InvalidRequest extends RunblobError {}
 export class RateLimited extends RunblobError { override readonly retryable = true; }
 export class GenerationFailed extends RunblobError { override readonly retryable = true; } // refunded
 export class ServiceUnavailable extends RunblobError { override readonly retryable = true; }
+/** A create may have reached runblob but no answer came back (timeout, dropped connection, 5xx). For models without
+ * idempotency a blind retry could start a second paid task: check your recent tasks before creating it again. */
+export class OutcomeUnknown extends RunblobError {}
 /** Still running on Runblob: keep the id and check later — do not create a new task. */
 export class TaskTimeout extends RunblobError {}
 
@@ -106,6 +110,10 @@ export function parseWebhook(body: Record<string, any>) {
            urls: urlsOf(body, kind), errorCode: (body.message ?? null) as string | null };
 }
 
+// Network errors raised before the request left this machine: always safe to retry.
+const NOT_SENT = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH"]);
+const notSent = (e: unknown) => NOT_SENT.has((e as any)?.cause?.code ?? (e as any)?.code);
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const backoff = (attempt: number) => Math.min(20_000, 500 * 2 ** attempt) * (0.5 + Math.random() / 2);
 const newKey = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -141,7 +149,10 @@ export class Runblob {
     this.fetchImpl = opts.fetch ?? fetch;
   }
 
-  private async request<T = any>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+  /** replaySafe=false (create on a model without idempotency): retry only when the request surely did not start a
+   * task — the connection was never made, 429 or 503 — and throw OutcomeUnknown otherwise. */
+  private async request<T = any>(method: string, path: string, body?: unknown, headers: Record<string, string> = {},
+                                 replaySafe = true): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       let res: Response;
       try {
@@ -152,12 +163,19 @@ export class Runblob {
           signal: AbortSignal.timeout(this.timeoutMs),
         });
       } catch (e) {
+        if (!replaySafe && !notSent(e)) {
+          throw new OutcomeUnknown(`no answer to the create request (${(e as Error).name}); check your recent tasks before retrying`);
+        }
         if (attempt >= this.maxRetries) throw new ServiceUnavailable(`network error: ${(e as Error).name}`);
         await sleep(backoff(attempt));
         continue;
       }
       if (res.ok) return (await res.json()) as T;
       const err = await httpError(res);
+      if (!replaySafe && res.status >= 500 && res.status !== 503) {
+        throw new OutcomeUnknown(`${err.message}: the task may have been created; check your recent tasks before retrying`,
+          err.code, err.status);
+      }
       if (err.retryable && attempt < this.maxRetries) {
         await sleep(Number(res.headers.get("retry-after")) * 1000 || backoff(attempt));
         continue;
@@ -176,7 +194,8 @@ export class Runblob {
   /** Start a task. The same idempotencyKey on retry returns the same task (Nano Banana). */
   async create(family: Family, body: Record<string, unknown>, idempotencyKey = newKey()): Promise<Task> {
     const route = ROUTES[family];
-    const data = await this.request<Record<string, any>>("POST", route.create, body, { "Idempotency-Key": idempotencyKey });
+    const data = await this.request<Record<string, any>>("POST", route.create, body, { "Idempotency-Key": idempotencyKey },
+      "idempotent" in route && route.idempotent === true);
     return { id: data[route.idField], family, status: data.status ?? "pending", kind: route.kind };
   }
 

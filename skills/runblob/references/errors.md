@@ -11,6 +11,7 @@ Failed tasks are refunded automatically. HTTP errors on create mean nothing was 
 | 409 | (Nano Banana) same `Idempotency-Key` still in progress | Wait and read the existing task |
 | 422 / 400 | validation message | Fix the parameters: model id, aspect ratio, resolution, duration, number of references |
 | 429 | rate limited | Back off and retry |
+| 500 / 502 / 504 or no answer on create | the task may or may not exist | Nano Banana: retry with the same `Idempotency-Key`. Kling / ChatGPT Image: check your recent tasks before creating again (clients raise `OutcomeUnknown`) |
 | 503 | `MAINTENANCE`, `MODEL_UNAVAILABLE` | Retry later or use another model |
 
 ## In a failed task (`message`)

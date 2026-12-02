@@ -29,8 +29,13 @@ a second paid task.
 - Generate one idempotency key per **logical** request (e.g. `order-1842-image-1` or a UUID stored with
   the request) and send it as `Idempotency-Key` on every retry of that request. Nano Banana returns the
   original task for a repeated key. Never reuse a key for a different request.
-- For products without idempotency, store "create in progress" with your request id before calling, and
-  on retry first check your store / the provider task list instead of creating again.
+- Kling and ChatGPT Image do not support idempotency. If a create gets no answer (timeout, dropped
+  connection, 500/502/504), the task may already exist: do **not** resend it blindly — check your recent
+  tasks (`GET /v1/chatgpt-images/generations`, your webhook log, your own store) first. Retrying is safe only
+  when the request surely never started a task: connection refused, `429`, `503`. The bundled clients follow
+  this rule and raise `OutcomeUnknown` instead of retrying.
+- Store "create in progress" with your request id before calling, so a crash between "sent" and "saved the
+  task id" can be resolved by looking up the task instead of creating a second one.
 - Retry only what can succeed: network errors, `429`, `5xx` → exponential backoff with jitter
   (0.5 s, 1 s, 2 s, 4 s… capped, ±50 % random), honour `Retry-After`. Do **not** retry `400/401/402/422`.
 - A failed task (`status: failed`) is already refunded. Retrying a content refusal with the same input

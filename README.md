@@ -30,6 +30,30 @@
 
 ---
 
+## Made with runblob
+
+Real results from the runblob MCP server, one prompt each — no editing.
+
+<table>
+  <tr>
+    <td width="50%"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/examples/sneaker.jpg" alt="Nano Banana Pro product shot"><br><sub><b>Nano Banana Pro</b> · 2K · product photo</sub></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/examples/city.jpg" alt="ChatGPT Image 2.6 concept art"><br><sub><b>ChatGPT Image 2.6</b> · Sunburst · concept art</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/examples/tokyo-kling.gif" alt="Kling 4.0 video from an image"><br><sub><b>Kling 4.0</b> · 5 s video from the Nano Banana 2.1 still</sub></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/examples/fashion.jpg" alt="Kling Image 4 fashion portrait"><br><sub><b>Kling Image 4</b> · 2K · editorial portrait</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary>Prompts</summary>
+
+- **Nano Banana Pro:** Studio product photo of a futuristic black running sneaker floating above a glossy black floor, violet and electric-blue rim light, thin glowing mist under the sole, crisp reflections, high-end commercial photography, 85mm, shallow depth of field
+- **ChatGPT Image 2.6:** Cinematic illustration of a floating glass city above a calm turquoise lake at golden hour, organic white towers with hanging gardens, light trails between buildings, soft volumetric light, ultra detailed concept art
+- **Nano Banana 2.1 → Kling 4.0:** Neon-lit Tokyo side street at night in the rain, a vintage black sports car parked under glowing signs… → Slow cinematic dolly-in toward the parked black sports car in the rain; raindrops falling, neon signs flickering, reflections rippling on the wet street
+- **Kling Image 4:** Editorial fashion portrait of a woman in an iridescent violet coat against a deep indigo backdrop, soft beauty lighting, sharp detail on fabric texture, magazine cover quality
+</details>
+
 ## Install
 
 ```bash

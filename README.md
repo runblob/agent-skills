@@ -2,11 +2,16 @@
   <img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/banner-v5.svg" alt="runblob Agent Skills — teach your AI agent to generate images and video with runblob" width="100%">
 </p>
 
-<h1 align="center">runblob agent skills</h1>
+<h1 align="center">runblob — Image &amp; Video Generation API for AI Agents</h1>
 
 <p align="center">
   Teach Claude Code, Cursor, Codex, Gemini CLI and 15+ agents to generate images and video with runblob —<br>
   Nano Banana, ChatGPT Image and Kling through one API — and to write integrations that never lose a result or pay twice.
+</p>
+
+<p align="center">
+  <code>npx skills add https://github.com/runblob/agent-skills</code><br>
+  <sub>then connect MCP to every agent: <code>npx runblob mcp install</code></sub>
 </p>
 
 

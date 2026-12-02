@@ -69,30 +69,33 @@ The skill writes code on its own. Connect the MCP server too, and your agent can
 runblob API key ([get one in the dashboard](https://runblob.io)):
 
 ```bash
-claude mcp add --transport http runblob https://mcp.runblob.io/mcp --header "Authorization: Bearer sk-..."
+claude mcp add --transport http -s user runblob https://mcp.runblob.io --header "Authorization: Bearer sk-..."
 ```
+
+**Claude.ai, ChatGPT and other apps that only take a URL** — add a custom connector with
+`https://mcp.runblob.io/?key=sk-...` (use a separate key for this: a URL can end up in screenshots).
 
 <details>
 <summary>Cursor, VS Code, Windsurf, Gemini CLI</summary>
 
 **Cursor** — `~/.cursor/mcp.json`
 ```json
-{"mcpServers": {"runblob": {"url": "https://mcp.runblob.io/mcp", "headers": {"Authorization": "Bearer sk-..."}}}}
+{"mcpServers": {"runblob": {"url": "https://mcp.runblob.io", "headers": {"Authorization": "Bearer sk-..."}}}}
 ```
 
 **VS Code** — `.vscode/mcp.json`
 ```json
-{"servers": {"runblob": {"type": "http", "url": "https://mcp.runblob.io/mcp", "headers": {"Authorization": "Bearer sk-..."}}}}
+{"servers": {"runblob": {"type": "http", "url": "https://mcp.runblob.io", "headers": {"Authorization": "Bearer sk-..."}}}}
 ```
 
 **Windsurf** — `mcp_config.json`
 ```json
-{"mcpServers": {"runblob": {"serverUrl": "https://mcp.runblob.io/mcp", "headers": {"Authorization": "Bearer sk-..."}}}}
+{"mcpServers": {"runblob": {"serverUrl": "https://mcp.runblob.io", "headers": {"Authorization": "Bearer sk-..."}}}}
 ```
 
 **Gemini CLI** — `settings.json`
 ```json
-{"mcpServers": {"runblob": {"httpUrl": "https://mcp.runblob.io/mcp", "headers": {"Authorization": "Bearer sk-..."}}}}
+{"mcpServers": {"runblob": {"httpUrl": "https://mcp.runblob.io", "headers": {"Authorization": "Bearer sk-..."}}}}
 ```
 </details>
 
@@ -130,5 +133,5 @@ const results = await rb.generateImages(["a cat astronaut", "a dog chef"], { mod
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/logo-3d-small.png" width="48" alt="runblob"><br>
-  <sub><a href="https://runblob.io">runblob.io</a> · <a href="https://docs.runblob.io">docs</a> · MCP: <code>https://mcp.runblob.io/mcp</code></sub>
+  <sub><a href="https://runblob.io">runblob.io</a> · <a href="https://docs.runblob.io">docs</a> · MCP: <code>https://mcp.runblob.io</code></sub>
 </p>

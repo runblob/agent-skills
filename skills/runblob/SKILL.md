@@ -1,11 +1,12 @@
 ---
 name: runblob
-description: Generate images and videos with runblob (Nano Banana, ChatGPT Image, Kling) and integrate the runblob API into code. Use when the user asks to create, edit or animate images or videos through runblob, to pick a runblob model, or to write, review or debug code that calls the runblob API (platform.runblob.io), its webhooks or task polling.
+description: Generate images and videos with runblob (Nano Banana, ChatGPT Image, Kling, Seedance, MAGI-2, Veo) and integrate the runblob API into code. Use when the user asks to create, edit or animate images or videos through runblob, to pick a runblob model, or to write, review or debug code that calls the runblob API (platform.runblob.io), its webhooks or task polling.
 ---
 
 # runblob
 
-runblob is one API for image and video generation: Nano Banana (Google), ChatGPT Image (OpenAI) and Kling.
+runblob is one API for image and video generation: Nano Banana (Google), ChatGPT Image (OpenAI), Kling,
+Seedance (ByteDance), MAGI-2 (Sand AI) and Veo (Google).
 Every generation is charged to the user's runblob balance at the user's own prices; failed generations
 are refunded automatically.
 
@@ -67,10 +68,19 @@ Never ask the user to paste the key into the chat; they put it into the command 
 | Video from text or a photo, up to 30 s, 1080p | Kling 4.0 (`kling_4`), Kling 4.0 Omni (`kling_4_omni`) | Longest, highest quality |
 | Cheaper short video (5/10 s) | Kling 2.5 Turbo (`kling_2.5_turbo`), Kling 2.6 | Lower price |
 | Video that keeps people/objects from several reference images | Kling O1 / O3 video | Up to 5 references |
-| Video between a given first and last frame | Kling O1 (first + end frame) | Frame-to-frame |
+| Video between a given first and last frame | Kling O1 (first + end frame), Seedance 2.0 Mini | Frame-to-frame |
+| Cheapest video per second, 480p/720p | Seedance 2.0 Mini (`seedance-2.0-mini`) | Lowest per-second price |
+| Video from many references (up to 30 images, 10 videos), up to 4K | Seedance 2.5 (`doubao-seedance-2.5-face`) | Most references |
+| Fast mid-price video up to 30 s | Seedance 2.5 Flash (`seedance-2.5-flash`) | 480p/720p |
+| 1080p video with sound, 4–30 s, any length in between | MAGI-2 (`magi-2`) | Per-second price, audio included |
+| Text-to-video from Google, up to 4K | Veo 3 Fast / Quality (`veo_3_fast`, `veo_3_quality`) | Priced per video |
 
-Prices change and differ per user: always read them from `list_models` (MCP) or
-`GET /v1/data/models/api` (API) instead of hard-coding them.
+**The model list changes: the live catalog is the source of truth.** Before using a model you have not
+used in this session, read it with `python3 scripts/models.py <model>` (fields, limits, a valid request
+body, a curl), `get_model` (MCP) or `GET /v1/data/models`. A model missing from this table but present in
+the catalog is real; use it the way the catalog describes. Prices change and differ per user: read them
+from `list_models` (MCP), `scripts/models.py` with `RUNBLOB_API_KEY`, or `GET /v1/data/models/api`; never
+hard-code them.
 
 ## Integrating the API
 
@@ -78,9 +88,13 @@ Prices change and differ per user: always read them from `list_models` (MCP) or
   dashboard). Never put the key in client-side code or commit it; read it from an environment variable.
 - Every generation is asynchronous: **create** returns a task id → wait for the result by **webhook**
   (`callback_url`, preferred) or by **polling** the status endpoint.
-- Task id field: `task_uuid` for Nano Banana and ChatGPT Image, `generation_id` for Kling.
+- Task id field: `task_uuid` for Nano Banana, ChatGPT Image, Seedance and MAGI-2; `generation_id` for Kling
+  and Veo (the catalog's `pollEndpoint` placeholder names it).
 - Status values: `pending` → `processing` → `completed` | `failed`.
-- On `failed`, `message` holds a public error code (see `references/errors.md`). The charge is refunded
+- Results: `result_image_url` (Nano Banana, ChatGPT Image), `image_url` / `video_url` (Kling, Veo),
+  `output.video_urls` (Seedance, MAGI-2).
+- On `failed`, the public error code is in `message` (Nano Banana, ChatGPT Image, Kling), `error.code`
+  (Seedance, MAGI-2) or `error.message` (Veo); see `references/errors.md`. The charge is refunded
   automatically; do not refund on your side.
 
 Rules that prevent most integration bugs:
@@ -90,7 +104,7 @@ Rules that prevent most integration bugs:
 2. **Timeouts:** do not treat a task as lost too early. Images: wait at least 6 minutes. Videos: at least
    20 minutes (up to 45 for long or pro Kling). A shorter client timeout drops results that still arrive and
    makes users pay twice when you retry.
-3. **Retries:** for Nano Banana send an `Idempotency-Key` header (unique per logical request, up to 255
+3. **Retries:** for Nano Banana, Seedance and MAGI-2 send an `Idempotency-Key` header (unique per logical request, up to 255
    chars). Retrying with the same key returns the original task instead of charging again. For other
    models, before retrying a create call that timed out, check whether a task was already created.
 4. **Reference links** must stay reachable until the task starts (signed storage links: give them at least
@@ -127,7 +141,7 @@ const results = await rb.generateImages(prompts, { model: "v2_lite", concurrency
 | Task | File |
 |---|---|
 | Endpoints, request bodies, webhooks | `references/api.md` |
-| Model ids, resolutions, durations, limits | `references/models.md` |
+| Model ids, resolutions, durations, limits (live: `scripts/models.py`) | `references/models.md` |
 | Error codes and what to do | `references/errors.md` |
 | Architecture, retries, timeouts, speed, cost, testing | `references/integration-patterns.md` |
 | FastAPI, Express, Next.js, Celery/BullMQ, S3, Telegram recipes | `references/frameworks.md` |

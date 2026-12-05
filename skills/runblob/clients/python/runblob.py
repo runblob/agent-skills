@@ -59,7 +59,17 @@ ROUTES: dict[str, _Route] = {
     "kling-video": _Route("/v1/kling/generate", "/v1/kling/generations/{id}", "generation_id", "video"),
     "kling-o1-video": _Route("/v1/kling/o1-video/generate", "/v1/kling/o1-video/generations/{id}", "generation_id", "video"),
     "kling-o3-video": _Route("/v1/kling/o3-video/generate", "/v1/kling/o3-video/generations/{id}", "generation_id", "video"),
+    "seedance": _Route("/v1/seedance/generate", "/v1/seedance/generations/{id}", "task_uuid", "video", idempotent=True),
+    "magi": _Route("/v1/magi/generate", "/v1/magi/generations/{id}", "task_uuid", "video", idempotent=True),
+    "veo": _Route("/v1/veo/generate", "/v1/veo/generations/{id}", "generation_id", "video"),
 }
+# Families missing above (new models) are looked up in the live catalog on first use, see _route_from_catalog.
+
+# Model sent when generate_video() is called without one.
+DEFAULT_VIDEO_MODEL = {"kling-video": "kling_2.5_turbo", "seedance": "seedance-2.0-mini", "magi": "magi-2",
+                       "veo": "veo_3_fast"}
+# These families take reference images as `image_urls` (a list) instead of Kling's `image_url`.
+_IMAGE_URLS_FAMILIES = {"seedance", "magi"}
 
 # Transport errors raised before the request left this machine: always safe to retry.
 _NOT_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
@@ -113,9 +123,9 @@ class TaskTimeout(RunblobError):
 
 
 _CONTENT = {"MODERATION_FAILED", "CONTENT_POLICY_VIOLATION", "SENSITIVE_CONTENT", "COPYRIGHT_RESTRICTED",
-            "OPENAI_DECLINED", "NO_CHARACTER_IN_IMAGE", "NO_CHARACTER_IN_VIDEO"}
+            "OPENAI_DECLINED", "NO_CHARACTER_IN_IMAGE", "NO_CHARACTER_IN_VIDEO", "CONTENT_REJECTED"}
 _INPUT = {"URL_UNAVAILABLE", "IMAGE_INACCESSIBLE", "INVALID_IMAGE", "UNSUPPORTED_IMAGE_FORMAT",
-          "UNSUPPORTED_FILE_TYPE", "IMAGE_TOO_LARGE", "FILE_TOO_LARGE", "INVALID_IMAGE_RATIO"}
+          "UNSUPPORTED_FILE_TYPE", "IMAGE_TOO_LARGE", "FILE_TOO_LARGE", "INVALID_IMAGE_RATIO", "INVALID_MEDIA"}
 
 
 def _task_error(code: str | None, task_id: str) -> RunblobError:
@@ -124,8 +134,10 @@ def _task_error(code: str | None, task_id: str) -> RunblobError:
         return ContentRejected(f"declined by content policy ({c})", code=c, task_id=task_id)
     if c in _INPUT:
         return InvalidInput(f"reference file could not be used ({c})", code=c, task_id=task_id)
-    if c == "INVALID_VIDEO_DURATION":
+    if c in ("INVALID_VIDEO_DURATION", "INVALID_REQUEST"):
         return InvalidRequest(c, code=c, task_id=task_id)
+    if c in ("SERVICE_UNAVAILABLE", "RATE_LIMITED"):
+        return ServiceUnavailable(f"temporarily unavailable ({c}); refunded, retry later", code=c, task_id=task_id)
     return GenerationFailed(f"generation failed ({c}); refunded", code=c, task_id=task_id)
 
 
@@ -176,20 +188,45 @@ class Result:
 
 def _urls(data: dict[str, Any], kind: Kind) -> list[str]:
     keys = ("video_url", "video_urls") if kind == "video" else ("result_image_url", "image_url", "image_urls")
+    nested = data.get("output") if isinstance(data.get("output"), dict) else {}   # Seedance, MAGI: output.video_urls
     out: list[str] = []
     for key in keys:
-        value = data.get(key)
+        value = data.get(key) if data.get(key) is not None else nested.get(key)
         for u in value if isinstance(value, list) else [value]:
             if isinstance(u, str) and u and u not in out:
                 out.append(u)
     return out
 
 
+def _error_code(data: dict[str, Any]) -> str | None:
+    """Public error code of a failed task: `message` (most products), `error.code` (Seedance, MAGI)
+    or `error.message` (Veo)."""
+    error = data.get("error")
+    return data.get("message") or ((error.get("code") or error.get("message")) if isinstance(error, dict) else None)
+
+
 def parse_webhook(payload: dict[str, Any]) -> tuple[str, str, list[str], str | None]:
     """Webhook body → (task_id, status, result_urls, error_code). Works for every Runblob product."""
     task_id = payload.get("task_uuid") or payload.get("generation_id") or ""
-    kind: Kind = "video" if ("video_url" in payload or "video_urls" in payload) else "image"
-    return task_id, payload.get("status", ""), _urls(payload, kind), payload.get("message")
+    output = payload.get("output") if isinstance(payload.get("output"), dict) else {}
+    video = any(k in payload or k in output for k in ("video_url", "video_urls"))
+    kind: Kind = "video" if video else "image"
+    return task_id, payload.get("status", ""), _urls(payload, kind), _error_code(payload)
+
+
+def _route_from_catalog(models: list[dict[str, Any]], family: str) -> _Route:
+    """Route of a family the client does not know yet, from GET /v1/data/models/api."""
+    for fam in models:
+        if fam.get("slug") != family:
+            continue
+        for v in fam.get("variants") or []:
+            create, status = v.get("endpoint"), v.get("pollEndpoint")
+            if create and status and "{" in status:
+                id_field = status[status.index("{") + 1:status.index("}")]
+                kind: Kind = "image" if fam.get("category") == "image" else "video"
+                return _Route(create, status.replace("{" + id_field + "}", "{id}"), id_field, kind,
+                              idempotent=bool(v.get("idempotency")))
+    raise InvalidRequest(f"unknown model family {family!r}; see Runblob.models() for the catalog")
 
 
 # ── request building ───────────────────────────────────────────────────────────────────────────
@@ -218,6 +255,29 @@ def _image_body(family: str, prompt: str, model: str | None, quality: str | None
             body["aspect_ratio"] = aspect_ratio
         if images:
             body["images_url"] = images
+    if callback_url:
+        body["callback_url"] = callback_url
+    body.update(extra)
+    return body
+
+
+def _video_body(family: str, prompt: str, model: str | None, duration: int | str | None, aspect_ratio: str | None,
+                image_url: str | None, callback_url: str | None, extra: dict[str, Any]) -> dict[str, Any]:
+    body: dict[str, Any] = {"prompt": prompt}
+    if family != "kling-o1-video":
+        chosen = model or DEFAULT_VIDEO_MODEL.get(family)
+        if chosen:
+            body["model"] = chosen
+    if duration is not None:
+        body["duration"] = duration
+    if aspect_ratio:
+        body["aspect_ratio"] = aspect_ratio
+    if image_url:
+        if family in _IMAGE_URLS_FAMILIES:
+            # Seedance 2.0 Mini names its reference list differently from every other Seedance / MAGI model.
+            body["reference_image_urls" if body.get("model") == "seedance-2.0-mini" else "image_urls"] = [image_url]
+        else:
+            body["image_url"] = image_url
     if callback_url:
         body["callback_url"] = callback_url
     body.update(extra)
@@ -302,22 +362,28 @@ class Runblob:
     def diagnostics(self, hours: int = 24) -> dict[str, Any]:
         return self._request("GET", "/v1/data/diagnostics", params={"hours": hours})
 
+    def route(self, family: str) -> _Route:
+        """Endpoints of a model family: built in, or read once from the live catalog for newer families."""
+        if family not in ROUTES:
+            ROUTES[family] = _route_from_catalog(self.models(), family)
+        return ROUTES[family]
+
     # tasks
     def create(self, family: str, body: dict[str, Any], *, idempotency_key: str | None = None) -> Task:
-        """Start a task. The same idempotency_key on retry returns the same task (Nano Banana)."""
-        route = ROUTES[family]
+        """Start a task. The same idempotency_key on retry returns the same task (Nano Banana, Seedance, MAGI)."""
+        route = self.route(family)
         headers = {"Idempotency-Key": idempotency_key or uuid.uuid4().hex}
         data = self._request("POST", route.create, json=body, headers=headers, replay_safe=route.idempotent)
         return Task(id=data[route.id_field], family=family, status=data.get("status", "pending"))
 
     def get(self, task: Task) -> Result | None:
         """Result if finished, None if still running. Raises the task's error if it failed."""
-        data = self._request("GET", ROUTES[task.family].status.format(id=task.id))
+        data = self._request("GET", self.route(task.family).status.format(id=task.id))
         task.status = data.get("status", task.status)
         if task.status == "completed":
             return Result(task, _urls(data, task.kind))
         if task.status == "failed":
-            raise _task_error(data.get("message"), task.id)
+            raise _task_error(_error_code(data), task.id)
         return None
 
     def wait(self, task: Task, timeout: float | None = None) -> Result:
@@ -342,23 +408,14 @@ class Runblob:
         task = self.create(family, body, idempotency_key=idempotency_key)
         return self.wait(task, timeout) if wait else task
 
-    def generate_video(self, prompt: str, *, model: str = "kling_2.5_turbo", duration: int | str | None = None,
+    def generate_video(self, prompt: str, *, model: str | None = None, duration: int | str | None = None,
                        aspect_ratio: str | None = None, image_url: str | None = None,
                        callback_url: str | None = None, family: str = "kling-video",
                        idempotency_key: str | None = None, wait: bool = False, timeout: float | None = None,
                        **extra: Any) -> Result | Task:
-        body: dict[str, Any] = {"prompt": prompt}
-        if family != "kling-o1-video":
-            body["model"] = model
-        if duration is not None:
-            body["duration"] = duration
-        if aspect_ratio:
-            body["aspect_ratio"] = aspect_ratio
-        if image_url:
-            body["image_url"] = image_url
-        if callback_url:
-            body["callback_url"] = callback_url
-        body.update(extra)
+        """Kling by default. family="seedance" / "magi" for those models; extra fields (image_urls,
+        video_urls, audio_urls, elements, resolution, generate_audio…) go into the body as given."""
+        body = _video_body(family, prompt, model, duration, aspect_ratio, image_url, callback_url, extra)
         task = self.create(family, body, idempotency_key=idempotency_key)
         return self.wait(task, timeout) if wait else task
 
@@ -419,19 +476,27 @@ class AsyncRunblob:
     async def check_prompt(self, prompt: str = "", images: list[str] | None = None) -> dict[str, Any]:
         return await self._request("POST", "/v1/gemini/prompt-check", json={"prompt": prompt, "images": images or []})
 
+    async def models(self) -> list[dict[str, Any]]:
+        return (await self._request("GET", "/v1/data/models/api"))["models"]
+
+    async def route(self, family: str) -> _Route:
+        if family not in ROUTES:
+            ROUTES[family] = _route_from_catalog(await self.models(), family)
+        return ROUTES[family]
+
     async def create(self, family: str, body: dict[str, Any], *, idempotency_key: str | None = None) -> Task:
-        route = ROUTES[family]
+        route = await self.route(family)
         headers = {"Idempotency-Key": idempotency_key or uuid.uuid4().hex}
         data = await self._request("POST", route.create, json=body, headers=headers, replay_safe=route.idempotent)
         return Task(id=data[route.id_field], family=family, status=data.get("status", "pending"))
 
     async def get(self, task: Task) -> Result | None:
-        data = await self._request("GET", ROUTES[task.family].status.format(id=task.id))
+        data = await self._request("GET", (await self.route(task.family)).status.format(id=task.id))
         task.status = data.get("status", task.status)
         if task.status == "completed":
             return Result(task, _urls(data, task.kind))
         if task.status == "failed":
-            raise _task_error(data.get("message"), task.id)
+            raise _task_error(_error_code(data), task.id)
         return None
 
     async def wait(self, task: Task, timeout: float | None = None) -> Result:
@@ -452,6 +517,15 @@ class AsyncRunblob:
                              wait: bool = True, timeout: float | None = None, **extra: Any) -> Result | Task:
         family = _family_for_image_model(model)
         body = _image_body(family, prompt, model, quality, aspect_ratio, images, callback_url, extra)
+        task = await self.create(family, body, idempotency_key=idempotency_key)
+        return await self.wait(task, timeout) if wait else task
+
+    async def generate_video(self, prompt: str, *, model: str | None = None, duration: int | str | None = None,
+                             aspect_ratio: str | None = None, image_url: str | None = None,
+                             callback_url: str | None = None, family: str = "kling-video",
+                             idempotency_key: str | None = None, wait: bool = False, timeout: float | None = None,
+                             **extra: Any) -> Result | Task:
+        body = _video_body(family, prompt, model, duration, aspect_ratio, image_url, callback_url, extra)
         task = await self.create(family, body, idempotency_key=idempotency_key)
         return await self.wait(task, timeout) if wait else task
 

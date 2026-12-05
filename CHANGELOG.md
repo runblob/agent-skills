@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.1.0 — 2026-12-05
+
+### Models
+- Seedance (ByteDance): 2.0 Mini, 2.0 / 2.0 Fast, 2.5, 2.5 Flash, official 2.0 lines — up to 4K, 30 s, 30 image
+  and 10 video references.
+- MAGI-2 (Sand AI): 1080p video with sound, 4–30 s, up to 10 reference images.
+- Veo 3 Fast / Quality (Google), up to 4K.
+
+### Live catalog
+- `scripts/models.py` (no dependencies) prints every model from the runblob catalog: endpoint, fields, limits,
+  price (your own with `RUNBLOB_API_KEY`), a valid request body and a curl. The skill reads it before using a model,
+  so new models work without a skill update.
+- `references/models.md` explains how catalog fields map to a request.
+
+### Clients
+- Seedance, MAGI-2 and Veo routes; `generate_video(family=...)` with per-family defaults and reference fields
+  (`image_urls`, Seedance Mini `reference_image_urls`); `Idempotency-Key` retries for Seedance and MAGI-2.
+- Results under `output.video_urls`, error codes under `error.code` / `error.message`, in polling and webhooks.
+- Families the client does not know are routed from the live catalog (`route("<slug>")`).
+- Async `AsyncRunblob.generate_video` and `models()`.
+
 ## v1.0.0 — 2026-12-02
 
 First stable release.

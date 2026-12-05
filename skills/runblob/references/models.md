@@ -1,6 +1,37 @@
 # runblob models and limits
 
-Prices are per user: read them from `GET /v1/data/models/api` (API key) or the MCP tool `list_models`.
+## The live catalog is the source of truth
+
+New models and changed limits appear in the catalog first; the tables below are a snapshot. Before writing a
+request for a model, read its entry:
+
+- `python3 scripts/models.py` — every model in one line each (id, endpoint, price);
+  `python3 scripts/models.py magi-2` — one model with all limits, a valid request body and a curl.
+  With `RUNBLOB_API_KEY` set, prices are the key owner's own. `--json` for scripts, `--type video|image`.
+- MCP: `list_models` / `get_model`.
+- HTTP: `GET https://platform.runblob.io/v1/data/models` (public) or `/v1/data/models/api` (with the API key:
+  the key owner's prices).
+
+The catalog lists families (`slug`, `name`, `provider`, `category`) with `variants`. A variant maps to the
+request like this:
+
+| Catalog field | Request |
+|---|---|
+| `endpoint` / `pollEndpoint` | `POST` here to create / `GET` the status; the `{…}` placeholder names the task id field |
+| `apiModel` | `"model"` (Veo: `"model": "<apiModel>_<resolution>"` unless the resolution is `standard`) |
+| `body` | fixed fields to send as they are (e.g. `quality` for ChatGPT Image) |
+| `resolutionField` + `resolutions` | the field that takes one of the resolutions (`quality`, `resolution`, `img_resolution`) |
+| `ratios` | allowed `aspect_ratio` values |
+| `durations` | allowed `duration` values; a string (`"5"`) when `durationAsString` is true |
+| `imageField`, `imageArray`, `maxImages` | reference images: field name, list or single URL, maximum count |
+| `videoField`, `maxVideos` | reference videos (charged at a separate per-second rate, see `prices[].videoReference`) |
+| `firstFrameField`, `lastFrameField` | start / end frame images |
+| `maxPrompt` | prompt length limit |
+| `idempotency` | `true`: send an `Idempotency-Key` header, a retry returns the same task |
+| `prices[]` | `amount` in USD per `unit` (`generation` or `second`) for a `resolution` / `duration` |
+
+The clients route a family they do not know yet from this catalog (`Runblob().route("<slug>")`), so a new
+product works without updating them.
 
 ## Images
 
@@ -63,3 +94,52 @@ Prompt up to 8000 characters for every Kling model (negative prompt: 2500). `kli
 
 - `model`: `kling_o3` or `kling_o3_pro`. References: `images_url` (up to 5).
 - `duration`: `"5"`, `"10"` or `"15"`. Aspect ratios 16:9, 9:16, 1:1. Prompt up to 8000 characters.
+
+### Seedance (ByteDance) — `POST /v1/seedance/generate`
+
+Status `GET /v1/seedance/generations/{task_uuid}`. Supports `Idempotency-Key`.
+
+| `model` | `resolution` | `duration` (s) | Reference images | Reference videos |
+|---|---|---|---|---|
+| `seedance-2.0-mini` | `480p`, `720p` | 4–15 | `reference_image_urls` (up to 9) | `reference_video_urls` (up to 3) |
+| `doubao-seedance-2.0-face`, `doubao-seedance-2.0-official` | `480p`, `720p`, `1080p`, `4k` | 4–15 | `image_urls` (up to 9) | `video_urls` (up to 3) |
+| `doubao-seedance-2.0-fast-face`, `doubao-seedance-2.0-fast-official` | `480p`, `720p` | 4–15 | `image_urls` (up to 9) | `video_urls` (up to 3) |
+| `doubao-seedance-2.5-face` | `480p`, `720p`, `1080p`, `4k` | 4–30 | `image_urls` (up to 30) | `video_urls` (up to 10) |
+| `seedance-2.5-flash` | `480p`, `720p` | 4–30 | `image_urls` (up to 10) | `video_urls` (up to 5) |
+
+- `aspect_ratio`: 16:9, 9:16, 1:1, 4:3, 3:4, 21:9, `adaptive` (follow the reference). `duration` is an integer.
+- Mini also takes `first_frame_url` / `last_frame_url` and `reference_audio_urls`; the other models take
+  `audio_urls` and `return_last_frame` (the last frame comes back in `output.last_frame_url`).
+- `generate_audio`: on by default, except Mini (off).
+- Reference videos are billed at their own per-second rate in addition to the output; check `prices` first.
+- Prompt up to 20 000 characters.
+
+```json
+{"model": "seedance-2.5-flash", "prompt": "The dancer from image 1 spins in the rain", "resolution": "720p",
+ "aspect_ratio": "9:16", "duration": 8, "image_urls": ["https://example.com/dancer.jpg"],
+ "callback_url": "https://your-app.com/webhooks/runblob"}
+```
+
+### MAGI-2 (Sand AI) — `POST /v1/magi/generate`
+
+Status `GET /v1/magi/generations/{task_uuid}`. Supports `Idempotency-Key`.
+
+- `model`: `magi-2`. `resolution`: `1080p`. `duration`: 4–30 (integer). Billed per second.
+- `aspect_ratio`: 16:9, 9:16, 1:1, 4:3, 3:4, 21:9.
+- `image_urls`: up to 10 reference images. `generate_audio`: `true` by default (the video comes with sound).
+- Advanced: `elements` (up to 5 characters/objects: `{"name", "frontal_image_url", "reference_image_urls"}`),
+  `video_urls` and `audio_urls` (up to 5 each, 2–30 s long). References are not charged extra.
+- Prompt up to 20 000 characters.
+
+```json
+{"model": "magi-2", "prompt": "A fox runs through a snowy forest at dawn, the camera follows", "resolution": "1080p",
+ "aspect_ratio": "16:9", "duration": 10, "callback_url": "https://your-app.com/webhooks/runblob"}
+```
+
+### Veo (Google) — `POST /v1/veo/generate`
+
+Status `GET /v1/veo/generations/{generation_id}`. Text to video.
+
+- `model`: `veo_3_fast` or `veo_3_quality`; for HD or 4K add the suffix: `veo_3_fast_hd`, `veo_3_quality_4k`.
+- `aspect_ratio`: 16:9 or 9:16. Priced per generation. Prompt 10–4000 characters.
+- Result: `video_url`. A failed task has `error.message` with the public error code.

@@ -13,10 +13,10 @@
 export const DEFAULT_BASE_URL = "https://platform.runblob.io";
 
 type Kind = "image" | "video";
-interface Route { create: string; status: string; idField: "task_uuid" | "generation_id"; kind: Kind; idempotent?: boolean }
+interface Route { create: string; status: string; idField: string; kind: Kind; idempotent?: boolean }
 
 export const ROUTES = {
-  // idempotent: the API honours Idempotency-Key, so a repeated create returns the same task (only Nano Banana)
+  // idempotent: the API honours Idempotency-Key, so a repeated create returns the same task
   "nano-banana": { create: "/v1/gemini/generate", status: "/v1/gemini/generations/{id}", idField: "task_uuid", kind: "image", idempotent: true },
   "chatgpt-image": { create: "/v1/chatgpt-images/generate", status: "/v1/chatgpt-images/generations/{id}", idField: "task_uuid", kind: "image" },
   "kling-image": { create: "/v1/kling/image/generate", status: "/v1/kling/image/generations/{id}", idField: "generation_id", kind: "image" },
@@ -25,8 +25,34 @@ export const ROUTES = {
   "kling-video": { create: "/v1/kling/generate", status: "/v1/kling/generations/{id}", idField: "generation_id", kind: "video" },
   "kling-o1-video": { create: "/v1/kling/o1-video/generate", status: "/v1/kling/o1-video/generations/{id}", idField: "generation_id", kind: "video" },
   "kling-o3-video": { create: "/v1/kling/o3-video/generate", status: "/v1/kling/o3-video/generations/{id}", idField: "generation_id", kind: "video" },
+  "seedance": { create: "/v1/seedance/generate", status: "/v1/seedance/generations/{id}", idField: "task_uuid", kind: "video", idempotent: true },
+  "magi": { create: "/v1/magi/generate", status: "/v1/magi/generations/{id}", idField: "task_uuid", kind: "video", idempotent: true },
+  "veo": { create: "/v1/veo/generate", status: "/v1/veo/generations/{id}", idField: "generation_id", kind: "video" },
 } as const satisfies Record<string, Route>;
-export type Family = keyof typeof ROUTES;
+/** A built-in family, or any newer catalog slug (its endpoints are read from the live catalog on first use). */
+export type Family = keyof typeof ROUTES | (string & {});
+
+/** Model sent when generateVideo() is called without one. */
+export const DEFAULT_VIDEO_MODEL: Record<string, string> = {
+  "kling-video": "kling_2.5_turbo", seedance: "seedance-2.0-mini", magi: "magi-2", veo: "veo_3_fast",
+};
+/** These families take reference images as `image_urls` (a list) instead of Kling's `image_url`. */
+const IMAGE_URLS_FAMILIES = new Set(["seedance", "magi"]);
+
+/** Route of a family the client does not know yet, from GET /v1/data/models/api. */
+export function routeFromCatalog(models: any[], family: string): Route {
+  for (const fam of models ?? []) {
+    if (fam?.slug !== family) continue;
+    for (const v of fam.variants ?? []) {
+      const m = typeof v.pollEndpoint === "string" ? /\{([^}]+)\}/.exec(v.pollEndpoint) : null;
+      if (v.endpoint && m) {
+        return { create: v.endpoint, status: v.pollEndpoint.replace(m[0], "{id}"), idField: m[1],
+                 kind: fam.category === "image" ? "image" : "video", idempotent: v.idempotency === true };
+      }
+    }
+  }
+  throw new InvalidRequest(`unknown model family "${family}"; see models() for the catalog`);
+}
 
 const DEFAULT_WAIT_MS: Record<Kind, number> = { image: 6 * 60_000, video: 45 * 60_000 };
 const POLL_MAX_MS: Record<Kind, number> = { image: 5_000, video: 20_000 };
@@ -61,15 +87,17 @@ export class OutcomeUnknown extends RunblobError {}
 export class TaskTimeout extends RunblobError {}
 
 const CONTENT = new Set(["MODERATION_FAILED", "CONTENT_POLICY_VIOLATION", "SENSITIVE_CONTENT", "COPYRIGHT_RESTRICTED",
-  "OPENAI_DECLINED", "NO_CHARACTER_IN_IMAGE", "NO_CHARACTER_IN_VIDEO"]);
+  "OPENAI_DECLINED", "NO_CHARACTER_IN_IMAGE", "NO_CHARACTER_IN_VIDEO", "CONTENT_REJECTED"]);
 const INPUT = new Set(["URL_UNAVAILABLE", "IMAGE_INACCESSIBLE", "INVALID_IMAGE", "UNSUPPORTED_IMAGE_FORMAT",
-  "UNSUPPORTED_FILE_TYPE", "IMAGE_TOO_LARGE", "FILE_TOO_LARGE", "INVALID_IMAGE_RATIO"]);
+  "UNSUPPORTED_FILE_TYPE", "IMAGE_TOO_LARGE", "FILE_TOO_LARGE", "INVALID_IMAGE_RATIO", "INVALID_MEDIA"]);
 
 function taskError(code: string | null | undefined, taskId: string): RunblobError {
   const c = (code || "TASK_FAILED").toUpperCase();
   if (CONTENT.has(c)) return new ContentRejected(`declined by content policy (${c})`, c, undefined, taskId);
   if (INPUT.has(c)) return new InvalidInput(`reference file could not be used (${c})`, c, undefined, taskId);
-  if (c === "INVALID_VIDEO_DURATION") return new InvalidRequest(c, c, undefined, taskId);
+  if (c === "INVALID_VIDEO_DURATION" || c === "INVALID_REQUEST") return new InvalidRequest(c, c, undefined, taskId);
+  if (c === "SERVICE_UNAVAILABLE" || c === "RATE_LIMITED")
+    return new ServiceUnavailable(`temporarily unavailable (${c}); refunded, retry later`, c, undefined, taskId);
   return new GenerationFailed(`generation failed (${c}); refunded`, c, undefined, taskId);
 }
 
@@ -93,21 +121,28 @@ async function httpError(res: Response): Promise<RunblobError> {
 export interface Task { id: string; family: Family; status: string; kind: Kind }
 export interface Result { task: Task; urls: string[]; url: string }
 
-function urlsOf(data: Record<string, unknown>, kind: Kind): string[] {
+function urlsOf(data: Record<string, any>, kind: Kind): string[] {
   const keys = kind === "video" ? ["video_url", "video_urls"] : ["result_image_url", "image_url", "image_urls"];
+  const nested: Record<string, unknown> = data.output && typeof data.output === "object" ? data.output : {};  // Seedance, MAGI
   const out: string[] = [];
   for (const k of keys) {
-    const v = data[k];
+    const v = data[k] ?? nested[k];
     for (const u of Array.isArray(v) ? v : [v]) if (typeof u === "string" && u && !out.includes(u)) out.push(u);
   }
   return out;
 }
 
+/** Public error code of a failed task: `message` (most products) or `error.code` (Seedance, MAGI). */
+/** `message` (most products), `error.code` (Seedance, MAGI) or `error.message` (Veo). */
+const errorCode = (data: Record<string, any>): string | null =>
+  data.message ?? data.error?.code ?? data.error?.message ?? null;
+
 /** Webhook body → normalized event (works for every Runblob product). */
 export function parseWebhook(body: Record<string, any>) {
-  const kind: Kind = "video_url" in body || "video_urls" in body ? "video" : "image";
+  const out = body.output && typeof body.output === "object" ? body.output : {};
+  const video = ["video_url", "video_urls"].some((k) => k in body || k in out);
   return { taskId: (body.task_uuid ?? body.generation_id ?? "") as string, status: body.status as string,
-           urls: urlsOf(body, kind), errorCode: (body.message ?? null) as string | null };
+           urls: urlsOf(body, video ? "video" : "image"), errorCode: errorCode(body) };
 }
 
 // Network errors raised before the request left this machine: always safe to retry.
@@ -127,6 +162,8 @@ export interface ImageOptions {
   idempotencyKey?: string; wait?: boolean; timeoutMs?: number; extra?: Record<string, unknown>;
 }
 
+/** Kling by default; family "seedance" / "magi" for those models. `extra` goes into the body as given
+ * (image_urls, video_urls, audio_urls, elements, resolution, generate_audio…). */
 export interface VideoOptions {
   model?: string; family?: Family; duration?: number | string; aspectRatio?: string; imageUrl?: string;
   callbackUrl?: string; idempotencyKey?: string; wait?: boolean; timeoutMs?: number; extra?: Record<string, unknown>;
@@ -191,20 +228,29 @@ export class Runblob {
     this.request<{ risk: "low" | "medium" | "high"; flags: unknown[] }>("POST", "/v1/gemini/prompt-check", { prompt, images });
   diagnostics = (hours = 24) => this.request("GET", `/v1/data/diagnostics?hours=${hours}`);
 
-  /** Start a task. The same idempotencyKey on retry returns the same task (Nano Banana). */
+  private readonly routes = new Map<string, Route>(Object.entries(ROUTES));
+
+  /** Endpoints of a model family: built in, or read once from the live catalog for newer families. */
+  async route(family: Family): Promise<Route> {
+    let r = this.routes.get(family);
+    if (!r) { r = routeFromCatalog(await this.models() as any[], family); this.routes.set(family, r); }
+    return r;
+  }
+
+  /** Start a task. The same idempotencyKey on retry returns the same task (Nano Banana, Seedance, MAGI). */
   async create(family: Family, body: Record<string, unknown>, idempotencyKey = newKey()): Promise<Task> {
-    const route = ROUTES[family];
+    const route = await this.route(family);
     const data = await this.request<Record<string, any>>("POST", route.create, body, { "Idempotency-Key": idempotencyKey },
-      "idempotent" in route && route.idempotent === true);
+      route.idempotent === true);
     return { id: data[route.idField], family, status: data.status ?? "pending", kind: route.kind };
   }
 
   /** Result if finished, null if still running; throws the task's error if it failed. */
   async get(task: Task): Promise<Result | null> {
-    const data = await this.request<Record<string, any>>("GET", ROUTES[task.family].status.replace("{id}", task.id));
+    const data = await this.request<Record<string, any>>("GET", (await this.route(task.family)).status.replace("{id}", task.id));
     task.status = data.status ?? task.status;
     if (task.status === "completed") { const urls = urlsOf(data, task.kind); return { task, urls, url: urls[0] }; }
-    if (task.status === "failed") throw taskError(data.message, task.id);
+    if (task.status === "failed") throw taskError(errorCode(data), task.id);
     return null;
   }
 
@@ -247,10 +293,15 @@ export class Runblob {
   async generateVideo(prompt: string, o: VideoOptions = {}): Promise<Task | Result> {
     const family = o.family ?? "kling-video";
     const body: Record<string, unknown> = { prompt };
-    if (family !== "kling-o1-video") body.model = o.model ?? "kling_2.5_turbo";
+    const model = o.model ?? DEFAULT_VIDEO_MODEL[family];
+    if (family !== "kling-o1-video" && model) body.model = model;
     if (o.duration !== undefined) body.duration = o.duration;
     if (o.aspectRatio) body.aspect_ratio = o.aspectRatio;
-    if (o.imageUrl) body.image_url = o.imageUrl;
+    if (o.imageUrl) {
+      // Seedance 2.0 Mini names its reference list differently from every other Seedance / MAGI model.
+      if (IMAGE_URLS_FAMILIES.has(family)) body[model === "seedance-2.0-mini" ? "reference_image_urls" : "image_urls"] = [o.imageUrl];
+      else body.image_url = o.imageUrl;
+    }
     if (o.callbackUrl) body.callback_url = o.callbackUrl;
     Object.assign(body, o.extra);
     const task = await this.create(family, body, o.idempotencyKey);

@@ -195,3 +195,114 @@ def test_async_kling_create_is_protected():
     client = make(handler, rb.AsyncRunblob)
     with pytest.raises(rb.OutcomeUnknown):
         asyncio.run(client.create("kling-video", KLING_BODY))
+
+
+def test_magi_video_reads_nested_output_and_sends_image_urls():
+    seen = {}
+
+    def handler(req):
+        if req.method == "POST":
+            assert req.url.path == "/v1/magi/generate"
+            seen["body"], seen["key"] = json.loads(req.content), req.headers.get("idempotency-key")
+            return httpx.Response(201, json={"task_uuid": "m1", "model": "magi-2", "status": "pending"})
+        assert req.url.path == "/v1/magi/generations/m1"
+        return httpx.Response(200, json={"task_uuid": "m1", "status": "completed", "error": None,
+                                         "output": {"video_urls": ["https://cdn/m1.mp4"], "last_frame_url": None}})
+
+    res = make(handler).generate_video("fox", family="magi", duration=6, image_url="https://x/a.png",
+                                       generate_audio=False, wait=True)
+    assert res.url == "https://cdn/m1.mp4" and res.task.kind == "video"
+    assert seen["body"] == {"prompt": "fox", "model": "magi-2", "duration": 6, "image_urls": ["https://x/a.png"],
+                            "generate_audio": False}
+    assert seen["key"]
+
+
+@pytest.mark.parametrize(("code", "cls"), [("CONTENT_REJECTED", rb.ContentRejected), ("INVALID_MEDIA", rb.InvalidInput),
+                                           ("SERVICE_UNAVAILABLE", rb.ServiceUnavailable),
+                                           ("GENERATION_FAILED", rb.GenerationFailed)])
+def test_seedance_magi_error_code_is_read_from_error_object(code, cls):
+    def handler(req):
+        if req.method == "POST":
+            return httpx.Response(201, json={"task_uuid": "s1"})
+        return httpx.Response(200, json={"status": "failed", "output": None, "error": {"code": code, "message": "m"}})
+
+    with pytest.raises(cls) as exc:
+        make(handler).generate_video("x", family="seedance", wait=True)
+    assert exc.value.code == code
+
+
+def test_unknown_family_is_routed_from_the_live_catalog(monkeypatch):
+    monkeypatch.delitem(rb.ROUTES, "brand-new", raising=False)
+    catalog = {"models": [{"slug": "brand-new", "category": "video", "variants": [
+        {"id": "v1", "endpoint": "/v1/brand/generate", "pollEndpoint": "/v1/brand/generations/{generation_id}",
+         "idempotency": True}]}]}
+
+    def handler(req):
+        if req.url.path == "/v1/data/models/api":
+            return httpx.Response(200, json=catalog)
+        if req.method == "POST":
+            assert req.url.path == "/v1/brand/generate"
+            return httpx.Response(201, json={"generation_id": "g9"})
+        assert req.url.path == "/v1/brand/generations/g9"
+        return httpx.Response(200, json={"status": "completed", "video_url": "https://cdn/g9.mp4"})
+
+    client = make(handler)
+    task = client.create("brand-new", {"prompt": "x", "model": "v1"})
+    assert task.id == "g9" and task.kind == "video" and rb.ROUTES["brand-new"].idempotent
+    assert client.wait(task).url == "https://cdn/g9.mp4"
+    with pytest.raises(rb.InvalidRequest):
+        client.create("does-not-exist", {"prompt": "x"})
+    rb.ROUTES.pop("brand-new", None)
+
+
+def test_webhook_with_nested_output_and_error():
+    assert rb.parse_webhook({"task_uuid": "m1", "status": "completed",
+                             "output": {"video_urls": ["https://cdn/m1.mp4"]}, "error": None}) == \
+        ("m1", "completed", ["https://cdn/m1.mp4"], None)
+    assert rb.parse_webhook({"task_uuid": "m2", "status": "failed", "output": None,
+                             "error": {"code": "CONTENT_REJECTED", "message": "m"}})[3] == "CONTENT_REJECTED"
+
+
+def test_async_magi_video():
+    def handler(req):
+        if req.method == "POST":
+            return httpx.Response(201, json={"task_uuid": "a1"})
+        return httpx.Response(200, json={"status": "completed", "output": {"video_urls": ["https://cdn/a1.mp4"]}})
+
+    async def run():
+        async with make(handler, rb.AsyncRunblob) as client:
+            return await client.generate_video("x", family="magi", wait=True)
+
+    assert asyncio.run(run()).url == "https://cdn/a1.mp4"
+
+
+def test_seedance_mini_reference_field():
+    bodies = []
+
+    def handler(req):
+        bodies.append(json.loads(req.content))
+        return httpx.Response(201, json={"task_uuid": "s1"})
+
+    client = make(handler)
+    client.generate_video("x", family="seedance", image_url="https://x/a.png")
+    client.generate_video("x", family="seedance", model="seedance-2.5-flash", image_url="https://x/a.png")
+    assert bodies[0]["model"] == "seedance-2.0-mini" and bodies[0]["reference_image_urls"] == ["https://x/a.png"]
+    assert bodies[1]["image_urls"] == ["https://x/a.png"] and "reference_image_urls" not in bodies[1]
+
+
+def test_veo_video_uses_generation_id_and_error_message():
+    seen = {}
+
+    def handler(req):
+        if req.method == "POST":
+            assert req.url.path == "/v1/veo/generate"
+            seen["body"] = json.loads(req.content)
+            return httpx.Response(201, json={"generation_id": "v1", "status": "pending", "seed": 1, "price": "0.25"})
+        assert req.url.path == "/v1/veo/generations/v1"
+        return httpx.Response(200, json={"generation_id": "v1", "status": "failed", "video_url": None,
+                                         "error": {"message": "CONTENT_POLICY_VIOLATION", "details": {}}})
+
+    with pytest.raises(rb.ContentRejected) as exc:
+        make(handler).generate_video("sunset", family="veo", aspect_ratio="16:9", wait=True)
+    assert exc.value.code == "CONTENT_POLICY_VIOLATION"
+    assert seen["body"] == {"prompt": "sunset", "model": "veo_3_fast", "aspect_ratio": "16:9"}

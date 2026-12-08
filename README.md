@@ -21,7 +21,7 @@
   <a href="#connect-the-mcp-server"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/btn-mcp.svg" alt="MCP server" height="36"></a>
   <a href="https://docs.runblob.io"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/btn-docs.svg" alt="API docs" height="36"></a>
   <a href="https://github.com/runblob/cli"><img src="https://raw.githubusercontent.com/runblob/.github/main/profile/assets/btn-cli.svg" alt="runblob CLI" height="36"></a>
-  <a href="https://runblob.io"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/btn-site.svg" alt="runblob.io" height="36"></a>
+  <a href="https://runblob.io/?utm_source=github&utm_medium=readme&utm_campaign=agent-skills&utm_content=site-button&utm_term=ai-agent-skills&rb_cl=gh-agent-skills"><img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/btn-site.svg" alt="runblob.io" height="36"></a>
 </p>
 
 <p align="center">
@@ -97,7 +97,7 @@ claude mcp add --transport http -s user runblob https://mcp.runblob.io
 # then in Claude Code: /mcp → runblob → Authenticate
 ```
 
-Prefer an API key ([dashboard](https://runblob.io))? Add `--header "Authorization: Bearer sk-..."`.
+Prefer an API key ([dashboard](https://runblob.io/?utm_source=github&utm_medium=readme&utm_campaign=agent-skills&utm_content=dashboard&utm_term=ai-agent-skills&rb_cl=gh-agent-skills))? Add `--header "Authorization: Bearer sk-..."`.
 
 **Claude.ai, ChatGPT, Cursor, VS Code** — add `https://mcp.runblob.io` as a custom connector and sign in.
 Apps that only take a URL and cannot sign in: `https://mcp.runblob.io/?key=sk-...` (use a separate key).
@@ -191,5 +191,5 @@ One API key, your own prices, failed generations refunded automatically.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/runblob/agent-skills/main/assets/logo-3d-small.png" width="48" alt="runblob"><br>
-  <sub><a href="https://runblob.io">runblob.io</a> · <a href="https://docs.runblob.io">docs</a> · MCP: <code>https://mcp.runblob.io</code></sub>
+  <sub><a href="https://runblob.io/?utm_source=github&utm_medium=readme&utm_campaign=agent-skills&utm_content=footer&utm_term=ai-agent-skills&rb_cl=gh-agent-skills">runblob.io</a> · <a href="https://docs.runblob.io">docs</a> · MCP: <code>https://mcp.runblob.io</code></sub>
 </p>

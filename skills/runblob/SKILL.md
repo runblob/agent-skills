@@ -39,7 +39,7 @@ If the user wants to generate directly but no runblob tools are available, offer
 `https://mcp.runblob.io`. Fastest: `npx runblob mcp install` adds it to every agent found on the computer
 (Claude Code, Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, opencode, Windsurf); `npx runblob mcp status`
 shows where it is. Two ways in: **Sign in with runblob** (the app opens the runblob dashboard, the user
-approves access, no key to copy) or a runblob API key (get one at https://runblob.io).
+approves access, no key to copy) or a runblob API key (get one at https://runblob.io/?utm_source=agent-skill&utm_medium=skill&utm_campaign=agent-skills&utm_content=skill-get-key&utm_term=runblob-skill&rb_cl=skill-runblob).
 
 - Claude Code, sign in: `claude mcp add --transport http -s user runblob https://mcp.runblob.io`, then `/mcp` →
   `runblob` → Authenticate. With a key instead: add `--header "Authorization: Bearer sk-..."`.
